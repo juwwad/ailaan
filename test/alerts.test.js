@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   DEMO_DISTRICTS,
   DISTRICT_CONTENT,
@@ -12,6 +13,7 @@ import {
   STALE_RISK,
   SUBSCRIBE_COPY,
   UNAVAILABLE_NOTICE,
+  bannerText,
   UNKNOWN_NOTICE,
   UNKNOWN_RISK,
   alertSpeech,
@@ -337,6 +339,34 @@ test("riskPresentation is neutral before a reading and unknown once one arrives"
   assert.deepEqual(riskPresentation(null, null), { risk: NEUTRAL_RISK, iconKey: null });
   // A ready reading with no recognised risk is unknown, never a green all-clear.
   assert.deepEqual(riskPresentation("live", null), { risk: UNKNOWN_RISK, iconKey: null });
+});
+
+test("the visible honesty banners exist in every UI language (#124)", () => {
+  for (const kind of ["simulated", "stale", "unavailable"]) {
+    for (const { key } of LANGUAGES) {
+      const text = bannerText(kind, key);
+      assert.equal(typeof text, "string", `${kind}.${key} must be a string`);
+      assert.ok(text.trim().length > 0, `empty ${kind}.${key}`);
+    }
+    // A Pashto/Roman reader must not be shown the English caveat.
+    assert.notEqual(bannerText(kind, "ps"), bannerText(kind, "en"), `${kind}.ps`);
+    assert.notEqual(bannerText(kind, "roman"), bannerText(kind, "en"), `${kind}.roman`);
+    // Roman Pashto is Latin script: keep it pure ASCII (see #84).
+    assert.match(bannerText(kind, "roman"), /^[\x00-\x7F]*$/, `${kind}.roman ASCII`);
+  }
+  // An unknown language or kind falls back to English instead of rendering nothing.
+  assert.equal(bannerText("stale", "fr"), bannerText("stale", "en"));
+  assert.equal(bannerText("constructor", "en"), bannerText("simulated", "en"));
+});
+
+test("the demo card renders the localized banners instead of hardcoded English", () => {
+  // The three caveats were literal English strings in the JSX (#124). Guard the
+  // wiring, since only a browser would otherwise catch a regression here.
+  const hero = readFileSync(new URL("../components/Hero.js", import.meta.url), "utf8");
+  for (const kind of ["simulated", "stale", "unavailable"]) {
+    assert.match(hero, new RegExp(`bannerText\\("${kind}", lang\\)`), `Hero.js must render bannerText("${kind}")`);
+  }
+  assert.doesNotMatch(hero, /Sample data — not a live warning\./);
 });
 
 test("a stale live reading is never spoken or shown as a current warning (#74)", () => {
