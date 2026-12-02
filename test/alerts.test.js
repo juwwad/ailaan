@@ -26,7 +26,9 @@ import {
   presentationTier,
   readingLine,
   riskFromStatus,
+  riskLabel,
   riskPresentation,
+  samplePrefix,
   trendLabel,
 } from "../lib/alerts.js";
 import { DISTRICT_KEYS, DISTRICTS } from "../lib/districts.js";
@@ -345,6 +347,52 @@ test("riskPresentation is neutral before a reading and unknown once one arrives"
   assert.deepEqual(riskPresentation(null, null), { risk: NEUTRAL_RISK, iconKey: null });
   // A ready reading with no recognised risk is unknown, never a green all-clear.
   assert.deepEqual(riskPresentation("live", null), { risk: UNKNOWN_RISK, iconKey: null });
+});
+
+test("risk badge labels exist for every UI language and are translated (#121)", () => {
+  const fields = ["high", "medium", "low", "unknown", "neutral", "stale"];
+  for (const { key } of LANGUAGES) {
+    for (const field of fields) {
+      const label = riskLabel(key, field);
+      assert.equal(typeof label, "string", `${key}.${field} must be a string`);
+      assert.ok(label.trim().length > 0, `empty ${key}.${field}`);
+    }
+    // A reading user in Pashto/Roman must not see the English severity word.
+    if (key === "en") continue;
+    assert.notEqual(riskLabel(key, "high"), riskLabel("en", "high"), key);
+  }
+  assert.notEqual(riskLabel("ps", "stale"), riskLabel("en", "stale"));
+  assert.notEqual(riskLabel("roman", "neutral"), riskLabel("en", "neutral"));
+});
+
+test("riskLabel falls back to English for an unknown language or field", () => {
+  assert.equal(riskLabel("fr", "high"), riskLabel("en", "high"));
+  assert.equal(riskLabel(undefined, "high"), riskLabel("en", "high"));
+  // Inherited Object.prototype keys must not resolve to a table member.
+  assert.equal(riskLabel("en", "constructor"), undefined);
+  assert.equal(riskLabel("constructor", "high"), riskLabel("en", "high"));
+});
+
+test("Roman-Pashto risk labels are pure ASCII", () => {
+  for (const field of ["high", "medium", "low", "unknown", "neutral", "stale"]) {
+    assert.match(riskLabel("roman", field), /^[\x00-\x7F]*$/, `roman.${field}`);
+  }
+  assert.match(samplePrefix("roman"), /^[\x00-\x7F]*$/);
+});
+
+test("riskPresentation renders the badge in the selected language (#121)", () => {
+  assert.equal(riskPresentation("live", "high", "ps").risk.label, riskLabel("ps", "high"));
+  assert.equal(
+    riskPresentation("simulated", "high", "roman").risk.label,
+    `${samplePrefix("roman")} ${riskLabel("roman", "high")}`,
+  );
+  assert.equal(riskPresentation("stale", "high", "ps").risk.label, riskLabel("ps", "stale"));
+  assert.equal(riskPresentation("live", null, "roman").risk.label, riskLabel("roman", "unknown"));
+  assert.equal(riskPresentation(null, null, "ps").risk.label, riskLabel("ps", "neutral"));
+  // The colour still comes from the risk, not the language.
+  assert.equal(riskPresentation("live", "high", "ps").risk.color, RISK_META.high.color);
+  // Default stays English.
+  assert.equal(riskPresentation("live", "high").risk.label, RISK_META.high.label);
 });
 
 test("a stale live reading is never spoken or shown as a current warning (#74)", () => {
