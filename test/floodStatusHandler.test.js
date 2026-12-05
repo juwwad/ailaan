@@ -106,3 +106,65 @@ test("limits per client IP using the header-derived key", async () => {
   });
   assert.equal(other.status, 200);
 });
+
+test("rejects a declared body over the limit with 413 without reading it", async () => {
+  let jsonCalls = 0;
+  const res = await handleFloodStatusRequest({
+    req: {
+      headers: new Headers({ "content-length": "2000000" }),
+      async json() {
+        jsonCalls += 1;
+        return { district: "nowshera" };
+      },
+    },
+    fetchStatus: async () => {
+      throw new Error("should not be called");
+    },
+    limit: allow,
+  });
+  assert.equal(res.status, 413);
+  assert.equal(jsonCalls, 0);
+});
+
+test("rejects an oversized chunked body that declares no Content-Length", async () => {
+  const payload = new TextEncoder().encode(
+    JSON.stringify({ district: "nowshera", pad: "x".repeat(16384) }),
+  );
+  const body = new ReadableStream({
+    start(controller) {
+      // Two chunks, so the cap is crossed mid-stream like a real upload.
+      controller.enqueue(payload.subarray(0, 512));
+      controller.enqueue(payload.subarray(512));
+      controller.close();
+    },
+  });
+
+  const res = await handleFloodStatusRequest({
+    req: { headers: new Headers(), body },
+    fetchStatus: async () => {
+      throw new Error("should not be called");
+    },
+    limit: allow,
+  });
+  assert.equal(res.status, 413);
+  assert.equal((await res.json()).error, "Request body too large");
+});
+
+test("accepts a body within the limit when it arrives as a stream", async () => {
+  const payload = new TextEncoder().encode(JSON.stringify({ district: "mardan" }));
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(payload);
+      controller.close();
+    },
+  });
+
+  const res = await handleFloodStatusRequest({
+    req: { headers: new Headers(), body },
+    fetchStatus: async (district) => ({ district, source: "simulated", simulated: true }),
+    limit: allow,
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).district, "mardan");
+});
+
