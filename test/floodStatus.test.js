@@ -11,6 +11,7 @@ import {
   boundingBox,
   DISTRICT_KEYS,
 } from "../lib/districts.js";
+import { runInFreshProcess } from "../test-helpers/runInFreshProcess.js";
 
 test("severityToRisk maps known severities and refuses to guess", () => {
   assert.equal(severityToRisk("SEVERITY_ALERT"), "high");
@@ -186,4 +187,40 @@ test("fetchLiveFloodStatus throws on a non-OK upstream response", async () => {
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("a trailing slash in GOOGLE_FLOOD_BASE_URL does not double-slash the upstream URL (#141)", () => {
+  const parsed = runInFreshProcess(
+    { GOOGLE_FLOOD_BASE_URL: "https://staging.example/v1///" },
+    `const urls = [];
+     globalThis.fetch = async (url) => {
+       urls.push(String(url));
+       return { ok: true, json: async () => ({ floodStatuses: [] }) };
+     };
+     const { fetchLiveFloodStatus } = await import("./lib/floodStatus.js");
+     await fetchLiveFloodStatus("nowshera", { apiKey: "k" });
+     console.log(JSON.stringify({ url: urls[0] }));`,
+  );
+  assert.equal(
+    parsed.url,
+    "https://staging.example/v1/floodStatus:searchLatestFloodStatusByArea?key=k",
+  );
+});
+
+test("the default upstream URL is unchanged when GOOGLE_FLOOD_BASE_URL is unset (#141)", () => {
+  const parsed = runInFreshProcess(
+    { GOOGLE_FLOOD_BASE_URL: "" },
+    `const urls = [];
+     globalThis.fetch = async (url) => {
+       urls.push(String(url));
+       return { ok: true, json: async () => ({ floodStatuses: [] }) };
+     };
+     const { fetchLiveFloodStatus } = await import("./lib/floodStatus.js");
+     await fetchLiveFloodStatus("swat", { apiKey: "k" });
+     console.log(JSON.stringify({ url: urls[0] }));`,
+  );
+  assert.equal(
+    parsed.url,
+    "https://floodforecasting.googleapis.com/v1/floodStatus:searchLatestFloodStatusByArea?key=k",
+  );
 });
