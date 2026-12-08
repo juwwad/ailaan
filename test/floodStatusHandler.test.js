@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleFloodStatusRequest } from "../lib/floodStatusHandler.js";
+import { resetLiveFailureLog } from "../lib/liveFailureLog.js";
 import { RATE_LIMIT } from "../lib/rateLimit.js";
 
 const allow = { allowed: true, remaining: 10, reset: Date.now() + 60000 };
@@ -80,6 +81,40 @@ test("falls back to labeled simulated data when the upstream throws", async () =
   assert.equal(body.source, "simulated");
   assert.equal(body.simulated, true);
   assert.equal(body.district, "mardan");
+});
+
+test("logs the live-data failure once and still returns labeled simulated data (#136)", async () => {
+  resetLiveFailureLog();
+  const warnings = [];
+  const original = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  const fetchStatus = async () => {
+    throw new Error("upstream down");
+  };
+  try {
+    const first = await handleFloodStatusRequest({
+      req: request({ district: "swat" }),
+      fetchStatus,
+      limit: allow,
+    });
+    assert.equal(first.status, 200);
+    assert.equal((await first.json()).simulated, true);
+
+    // A repeat failure for the same district must not re-log (once per process).
+    await handleFloodStatusRequest({
+      req: request({ district: "swat" }),
+      fetchStatus,
+      limit: allow,
+    });
+  } finally {
+    console.warn = original;
+  }
+
+  assert.equal(warnings.length, 1, warnings.join("\n"));
+  assert.match(warnings[0], /district=swat/);
+  assert.match(warnings[0], /category=handler-error/);
+  // Never leak the upstream message/payload into the log.
+  assert.doesNotMatch(warnings[0], /upstream down/);
 });
 
 test("limits per client IP using the header-derived key", async () => {
