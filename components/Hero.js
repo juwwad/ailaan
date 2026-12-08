@@ -88,7 +88,7 @@ export default function Hero() {
   const speakable = alertSpeech(demo.status, alert, lang) !== null;
   // A ready reading with no recognised risk is "unknown", not "not checked yet".
   // A stale reading is neutral and labelled "out of date" — never a risk colour.
-  const { risk, iconKey } = riskPresentation(tier, riskKey);
+  const { risk, iconKey } = riskPresentation(tier, riskKey, lang);
   // Built with createElement rather than a capitalised local, so no component is
   // defined during render (react-hooks/static-components).
   const riskIcon = createElement(iconKey ? RISK_ICONS[iconKey] : Info, {
