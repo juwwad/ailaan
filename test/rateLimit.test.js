@@ -164,6 +164,44 @@ test("a chain shorter than TRUSTED_PROXY_HOPS is not keyed on the spoofable left
   assert.equal(parsed.exact, "1.1.1.1");
 });
 
+test("a failing distributed store logs one warning instead of degrading silently", () => {
+  // The in-memory fallback is not real protection on serverless, so a silent
+  // fallback lets production believe it is rate limited when it is not (#18).
+  const parsed = runInFreshProcess(
+    {},
+    `const warnings = [];
+     console.warn = (message) => warnings.push(String(message));
+     globalThis.fetch = async () => { throw new Error("redis down"); };
+     const { checkRateLimit } = await import("./lib/rateLimit.js");
+     const first = await checkRateLimit("k1", { url: "https://example.invalid", token: "x" });
+     const second = await checkRateLimit("k2", { url: "https://example.invalid", token: "x" });
+     console.log(JSON.stringify({ warnings, allowed: first.allowed && second.allowed }));`,
+  );
+  assert.equal(parsed.allowed, true, "still fails open");
+  assert.equal(parsed.warnings.length, 1, "warn once, not on every request");
+  assert.match(parsed.warnings[0], /in-memory/);
+  assert.match(parsed.warnings[0], /Upstash request failed/);
+});
+
+test("a trailing slash on the Upstash URL does not produce a double-slashed endpoint", () => {
+  const parsed = runInFreshProcess(
+    {},
+    `const urls = [];
+     globalThis.fetch = async (url) => {
+       urls.push(String(url));
+       return { ok: true, json: async () => [{ result: 1 }] };
+     };
+     const { checkRateLimit } = await import("./lib/rateLimit.js");
+     await checkRateLimit("k", { url: "https://example.upstash.io/", token: "x" });
+     await checkRateLimit("k", { url: "https://example.upstash.io///", token: "x" });
+     console.log(JSON.stringify({ urls }));`,
+  );
+  assert.deepEqual(parsed.urls, [
+    "https://example.upstash.io/pipeline",
+    "https://example.upstash.io/pipeline",
+  ]);
+});
+
 test("the default single trusted hop still keys on the right-most forwarded entry", () => {
   // Guards against the fix changing the documented default behaviour: with one
   // trusted proxy the right-most entry is the client.
