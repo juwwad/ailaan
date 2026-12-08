@@ -22,6 +22,7 @@ import {
   RISK_META,
   SUBSCRIBE_COPY,
   alertSpeech,
+  bannerText,
   controlLabel,
   ctaAction,
   currentAlert,
@@ -425,14 +426,14 @@ export default function Hero() {
             {tier === "simulated" && (
               <p className="flex items-start gap-1.5 rounded-lg border border-risk-medium/40 bg-risk-medium/10 px-2.5 py-1.5 text-[11px] font-semibold text-risk-medium">
                 <Info size={13} className="mt-px shrink-0" />
-                Sample data — not a live warning.
+                {bannerText("simulated", lang)}
               </p>
             )}
 
             {tier === "stale" && (
               <p className="flex items-start gap-1.5 rounded-lg border border-white/20 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-mist/70">
                 <Info size={13} className="mt-px shrink-0" />
-                This reading is out of date — not a current warning.
+                {bannerText("stale", lang)}
               </p>
             )}
 
@@ -472,10 +473,7 @@ export default function Hero() {
                 <span className="flex flex-col items-start gap-1.5">
                   <span className="flex items-start gap-1.5 text-mist/70">
                     <AlertTriangle size={14} className="mt-px shrink-0 text-risk-medium" />
-                    <span>
-                      Couldn&rsquo;t reach the warning service. Nothing has been
-                      read for this district — this is not an all-clear.
-                    </span>
+                    <span>{bannerText("unavailable", lang)}</span>
                   </span>
                   <button
                     onClick={() => load(selected)}
