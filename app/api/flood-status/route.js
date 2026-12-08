@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { fetchLiveFloodStatus, simulatedStatus } from "@/lib/floodStatus";
 import { handleFloodStatusRequest } from "@/lib/floodStatusHandler";
 import { positiveIntEnv } from "@/lib/env";
+import { logLiveFailure } from "@/lib/liveFailureLog";
 
 // Both values feed the live fetch directly: a non-numeric timeout makes
 // AbortSignal.timeout throw (live data silently degrades to simulated), so
@@ -29,12 +30,22 @@ const cachedLiveStatus = unstable_cache(
   { revalidate: CACHE_SECONDS, tags: ["flood-status"] },
 );
 
+const NO_DATA_MESSAGE = "No live flood status for area";
+
 async function resolveStatus(district) {
-  if (!process.env.GOOGLE_FLOOD_API_KEY) return simulatedStatus(district);
+  if (!process.env.GOOGLE_FLOOD_API_KEY) {
+    logLiveFailure(district, "unconfigured");
+    return simulatedStatus(district);
+  }
   try {
     return await cachedLiveStatus(district);
-  } catch {
-    // Upstream unavailable / no data — degrade to clearly-labeled simulated data.
+  } catch (error) {
+    // Upstream unavailable / no data — degrade to clearly-labeled simulated data,
+    // and record the failure so an operator can see it in the logs (#136).
+    logLiveFailure(
+      district,
+      error?.message === NO_DATA_MESSAGE ? "no-data" : "upstream-error",
+    );
     return simulatedStatus(district);
   }
 }
