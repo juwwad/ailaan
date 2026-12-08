@@ -43,6 +43,33 @@ test("fails open when the distributed store is unreachable", async () => {
   }
 });
 
+test("a hung distributed store is bounded by a timeout instead of stalling the request", async () => {
+  // A Redis that accepts the connection and never answers must not hold the
+  // request: `checkRateLimit` only catches thrown errors, so the Upstash fetch
+  // needs an abort signal to reject (#139).
+  const parsed = runInFreshProcess(
+    { UPSTASH_TIMEOUT_MS: "50" },
+    `let signalSeen = false;
+     // AbortSignal.timeout uses an unref'd timer, so keep the process alive while
+     // the deadline is pending or Node exits before it can fire.
+     const keepAlive = setTimeout(() => {}, 3000);
+     globalThis.fetch = (url, options) => {
+       signalSeen = Boolean(options?.signal);
+       return new Promise((resolve, reject) => {
+         options.signal.addEventListener("abort", () => reject(options.signal.reason));
+       });
+     };
+     const { checkRateLimit } = await import("./lib/rateLimit.js");
+     const started = Date.now();
+     const res = await checkRateLimit("hung", { url: "https://example.invalid", token: "x" });
+     clearTimeout(keepAlive);
+     console.log(JSON.stringify({ allowed: res.allowed, signalSeen, elapsed: Date.now() - started }));`,
+  );
+  assert.equal(parsed.signalSeen, true, "the Upstash fetch must carry an abort signal");
+  assert.equal(parsed.allowed, true, "a hung store still fails open");
+  assert.ok(parsed.elapsed < 5000, `should resolve near the 50ms timeout, took ${parsed.elapsed}ms`);
+});
+
 test("stale buckets are evicted so the in-memory map cannot grow without bound", async () => {
   // Far-future timestamps so every bucket left by other tests is already stale.
   const t0 = 2_000_000_000_000_000;
