@@ -18,10 +18,12 @@ import {
   buildAlert,
   controlLabel,
   ctaAction,
+  currentAlert,
   dataTier,
   districtName,
   documentLanguage,
   isStale,
+  liveAlarm,
   parseStatusResponse,
   presentationTier,
   readingLine,
@@ -32,6 +34,7 @@ import {
   trendLabel,
 } from "../lib/alerts.js";
 import { DISTRICT_KEYS, DISTRICTS } from "../lib/districts.js";
+import { simulatedStatus } from "../lib/floodStatus.js";
 
 test("every demo district is a real district, and vice versa", () => {
   assert.deepEqual([...DEMO_DISTRICTS].sort(), [...DISTRICT_KEYS].sort());
@@ -89,6 +92,14 @@ test("trendLabel names known trends and passes through unknown ones", () => {
   assert.equal(trendLabel("FALLING"), "Falling");
   assert.equal(trendLabel("WIBBLE"), "WIBBLE");
   assert.equal(trendLabel(null), null);
+  // Inherited Object.prototype keys are not trends; they must pass through as
+  // the string they are rather than resolve to a native function (#108).
+  assert.equal(trendLabel("constructor"), "constructor");
+  assert.equal(trendLabel("toString"), "toString");
+  assert.equal(
+    readingLine({ river: "Kabul River" }, { forecastTrend: "constructor" }, "live"),
+    "Kabul River · constructor",
+  );
 });
 
 test("buildAlert picks the wording for the supplied risk level", () => {
@@ -387,6 +398,21 @@ test("riskPresentation renders the badge in the selected language (#121)", () =>
   assert.equal(riskPresentation("live", "high").risk.label, RISK_META.high.label);
 });
 
+test("only a live reading may use the pulsing ring and a coloured chip (#118)", () => {
+  // Colour and motion are the warning for a non-literate user, so the live-only
+  // affordances must not be borrowed by simulated or stale data.
+  assert.equal(liveAlarm("live"), true);
+  assert.equal(liveAlarm("simulated"), false);
+  assert.equal(liveAlarm("stale"), false);
+  assert.equal(liveAlarm(null), false);
+  assert.equal(liveAlarm(undefined), false);
+
+  // A simulated "high" reading is a real case: it must not paint a chip dot.
+  const simulated = simulatedStatus("nowshera");
+  assert.equal(riskFromStatus(simulated), "high");
+  assert.equal(liveAlarm(presentationTier(simulated)), false);
+});
+
 test("a stale live reading is never spoken or shown as a current warning (#74)", () => {
   const now = Date.parse("2026-06-01T12:00:00Z");
   const stale = {
@@ -434,7 +460,7 @@ test("subscribe copy exists for every UI language and never reuses the English s
   for (const { key } of LANGUAGES) {
     const copy = SUBSCRIBE_COPY[key];
     assert.ok(copy, `missing SUBSCRIBE_COPY.${key}`);
-    for (const field of ["input", "invalid", "submit"]) {
+    for (const field of ["input", "invalid", "submit", "demo"]) {
       assert.equal(typeof copy[field], "string");
       assert.ok(copy[field].trim().length > 0, `empty ${key}.${field}`);
     }
@@ -443,6 +469,10 @@ test("subscribe copy exists for every UI language and never reuses the English s
   // otherwise a Pashto screen-reader user hears an unrelated label.
   assert.notEqual(SUBSCRIBE_COPY.ps.input, SUBSCRIBE_COPY.en.input);
   assert.notEqual(SUBSCRIBE_COPY.ps.invalid, SUBSCRIBE_COPY.en.invalid);
+  // The demo-only disclosure is the one sentence telling a user the number was
+  // not saved; in English it is unreadable to the audience it exists for.
+  assert.notEqual(SUBSCRIBE_COPY.ps.demo, SUBSCRIBE_COPY.en.demo);
+  assert.notEqual(SUBSCRIBE_COPY.roman.demo, SUBSCRIBE_COPY.en.demo);
 });
 
 test("every UI language declares a BCP-47 lang tag", () => {
@@ -483,12 +513,55 @@ test("Roman-Pashto control labels are pure ASCII", () => {
 
 test("documentLanguage reflects the selected language, not always English (#39)", () => {
   assert.deepEqual(documentLanguage("en"), { lang: "en", dir: "ltr" });
-  assert.deepEqual(documentLanguage("ps"), { lang: "ps", dir: "rtl" });
+  assert.equal(documentLanguage("ps").lang, "ps");
   // Roman Pashto is Latin script and reads left-to-right.
   assert.deepEqual(documentLanguage("roman"), { lang: "ps-Latn", dir: "ltr" });
+});
+
+test("the document stays LTR in every language so Pashto does not mirror the page (#104)", () => {
+  for (const { key } of LANGUAGES) {
+    assert.equal(documentLanguage(key).dir, "ltr", `document dir for ${key}`);
+  }
+  // Pashto *text* still declares RTL so its own bidi is correct; the document
+  // direction above is what must not follow it.
+  assert.equal(LANGUAGES.find((l) => l.key === "ps").dir, "rtl");
 });
 
 test("documentLanguage falls back to English for an unknown language", () => {
   assert.deepEqual(documentLanguage("fr"), { lang: "en", dir: "ltr" });
   assert.deepEqual(documentLanguage(undefined), { lang: "en", dir: "ltr" });
+});
+
+test("an alert is replaced by the stale notice once the reading ages out", () => {
+  // The tier is re-derived on every render, but the alert text is built once at
+  // fetch time. A reading that is live when fetched and stale later must not keep
+  // showing or speaking the live warning (#110).
+  const now = Date.parse("2026-01-01T00:00:00Z");
+  const issued = new Date(now - 5 * 60 * 60 * 1000).toISOString();
+  const body = {
+    district: "nowshera",
+    risk: "high",
+    severity: "SEVERITY_ALERT",
+    source: "google-flood-forecasting",
+    issuedTime: issued,
+    forecastTrend: "RISING",
+  };
+
+  const parsed = parseStatusResponse("nowshera", body, now);
+  assert.equal(parsed.tier, "live");
+  assert.match(parsed.alert.en, /Move your family/);
+
+  const laterTier = presentationTier(body, now + 2 * 60 * 60 * 1000);
+  assert.equal(laterTier, "stale");
+  const alert = currentAlert(parsed.alert, laterTier);
+  assert.equal(alert, STALE_NOTICE);
+  assert.equal(alertSpeech("ready", alert, "en"), STALE_NOTICE.en);
+  assert.doesNotMatch(alertSpeech("ready", alert, "en"), /Move your family/);
+});
+
+test("currentAlert leaves a current alert untouched", () => {
+  const live = buildAlert("nowshera", "high");
+  assert.equal(currentAlert(live, "live"), live);
+  assert.equal(currentAlert(live, "simulated"), live);
+  assert.equal(currentAlert(null, "live"), null);
 });
