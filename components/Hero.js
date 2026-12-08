@@ -25,8 +25,10 @@ import {
   bannerText,
   controlLabel,
   ctaAction,
+  currentAlert,
   districtName,
   documentLanguage,
+  liveAlarm,
   parseStatusResponse,
   pickVoice,
   presentationTier,
@@ -72,18 +74,22 @@ export default function Hero() {
   const selectedRef = useRef("nowshera");
 
   const isReady = demo.status === "ready";
-  // Whether pressing play produces audio. The error state now speaks the
-  // "unreachable" warning, so it must not leave the audio control disabled.
-  const speakable = alertSpeech(demo.status, demo.alert, lang) !== null;
   // Undefined until a reading arrives, so the card stays neutral on idle/error
   // instead of borrowing a hardcoded risk colour.
   const riskKey = isReady ? riskFromStatus(demo.statusBody) : null;
   // "live" only when the reading is genuinely current; a stale live reading is
   // its own tier so it can never render as a fresh warning (#74).
   const tier = isReady ? presentationTier(demo.statusBody) : null;
+  // Resolve the text against the tier being presented right now, not the tier at
+  // fetch time: a live reading that ages out while the page is open must stop
+  // being shown and spoken as a current warning (#110).
+  const alert = isReady ? currentAlert(demo.alert, tier) : demo.alert;
+  // Whether pressing play produces audio. The error state now speaks the
+  // "unreachable" warning, so it must not leave the audio control disabled.
+  const speakable = alertSpeech(demo.status, alert, lang) !== null;
   // A ready reading with no recognised risk is "unknown", not "not checked yet".
   // A stale reading is neutral and labelled "out of date" — never a risk colour.
-  const { risk, iconKey } = riskPresentation(tier, riskKey);
+  const { risk, iconKey } = riskPresentation(tier, riskKey, lang);
   // Built with createElement rather than a capitalised local, so no component is
   // defined during render (react-hooks/static-components).
   const riskIcon = createElement(iconKey ? RISK_ICONS[iconKey] : Info, {
@@ -104,7 +110,11 @@ export default function Hero() {
     });
     const responseData = await response.json();
     if (!response.ok) {
-      throw new Error(responseData?.error || "Request failed");
+      // Carry the status into the view state: a 429 means "slow down", not "the
+      // warning service is down", and the two must not share the outage copy.
+      const error = new Error(responseData?.error || "Request failed");
+      error.status = response.status;
+      throw error;
     }
     // Distinguishes "unreadable body" (fail safe) from "readable body with an
     // unrecognised risk" (render the honest unknown-risk state) — see #53.
@@ -127,15 +137,19 @@ export default function Hero() {
       setDemo(result);
       setRisks((prev) => ({
         ...prev,
-        // A stale reading must not paint the chip with a live risk colour.
-        [key]:
-          result.tier === "stale" ? null : riskFromStatus(result.statusBody),
+        // Only a live reading may paint the chip: a stale or simulated reading
+        // must not leave a risk-coloured dot with no "sample" marker next to it.
+        [key]: liveAlarm(result.tier) ? riskFromStatus(result.statusBody) : null,
       }));
-    } catch {
+    } catch (error) {
       // Never fall back to a fabricated warning — the card stays neutral and
-      // the box explains that nothing was read.
+      // the box explains that nothing was read. A 429 is its own state: the
+      // service answered, the caller was throttled (#120).
       if (!isCurrent()) return;
-      setDemo({ status: "error", alert: null });
+      setDemo({
+        status: error?.status === 429 ? "rate-limited" : "error",
+        alert: null,
+      });
     }
   }, []);
 
@@ -153,7 +167,7 @@ export default function Hero() {
   );
 
   const speak = () => {
-    const text = alertSpeech(demo.status, demo.alert, lang);
+    const text = alertSpeech(demo.status, alert, lang);
     if (!text || typeof window === "undefined") return;
     if (!("speechSynthesis" in window)) return;
     // Cancel any in-flight utterance so a second press does not queue audio
@@ -174,8 +188,12 @@ export default function Hero() {
   useEffect(() => {
     // Speak on arrival of a reading, and also when a CTA-triggered load fails:
     // the CTA is the audio path for non-literate users, so it must not end in
-    // silence (#67).
-    if ((demo.status === "ready" || demo.status === "error") && autoSpeakRef.current) {
+    // silence (#67, #120).
+    const speakableState =
+      demo.status === "ready" ||
+      demo.status === "error" ||
+      demo.status === "rate-limited";
+    if (speakableState && autoSpeakRef.current) {
       autoSpeakRef.current = false;
       speak();
     }
@@ -213,7 +231,7 @@ export default function Hero() {
     // always (re)play. When a reading is already on screen for the selected
     // district, checkStatus() is a no-op and the speak-on-ready effect never
     // fires again — replay it directly instead of silently doing nothing.
-    if (ctaAction({ status: demo.status, hasAlert: Boolean(demo.alert) }) === "replay") {
+    if (ctaAction({ status: demo.status, hasAlert: Boolean(alert) }) === "replay") {
       speak();
       return;
     }
@@ -265,7 +283,7 @@ export default function Hero() {
               <span className="text-lg font-bold tracking-tight text-mist sm:text-xl">
                 Ailaan
               </span>
-              <span className="hidden text-[11px] font-medium text-mist/50 sm:block">
+              <span className="hidden text-[11px] font-medium text-mist/55 sm:block">
                 Flood alerts for KPK
               </span>
             </div>
@@ -287,7 +305,7 @@ export default function Hero() {
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/6 px-3 py-2 text-xs font-semibold text-mist/90 backdrop-blur-xl transition hover:bg-white/12 sm:text-sm"
             >
-              <span className="hidden text-mist/50 sm:inline">By</span>{" "}
+              <span className="hidden text-mist/55 sm:inline">By</span>{" "}
               Jawad Ahmad
             </a>
           </nav>
@@ -320,7 +338,7 @@ export default function Hero() {
               >
                 Hear a warning
               </button>
-              <span className="hidden text-xs text-mist/50 sm:inline sm:text-sm">
+              <span className="hidden text-xs text-mist/55 sm:inline sm:text-sm">
                 Try the demo — pick any district on the right →
               </span>
             </div>
@@ -341,7 +359,7 @@ export default function Hero() {
           {/* Right: interactive glass demo */}
           <div className="flex w-full max-w-lg shrink-0 flex-col gap-2.5 rounded-3xl border border-white/15 bg-white/[0.07] p-3.5 shadow-2xl backdrop-blur-2xl sm:gap-4 sm:p-6 md:w-[46%] lg:w-[40%]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-mist/50">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-mist/55">
                 Try it — tap a district
               </span>
             </div>
@@ -379,7 +397,7 @@ export default function Hero() {
             <div className="flex items-center gap-3">
               <div
                 className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full sm:h-20 sm:w-20 ${
-                  isReady && tier !== "stale" ? "risk-pulse" : ""
+                  liveAlarm(tier) ? "risk-pulse" : ""
                 }`}
                 style={{
                   background: `${risk.color}26`,
@@ -393,7 +411,7 @@ export default function Hero() {
                 <span className="text-sm font-bold text-mist sm:text-lg">
                   {districtName(selected)}
                 </span>
-                <span className="font-mono text-[10px] text-mist/50 sm:text-[11px]">
+                <span className="font-mono text-[10px] text-mist/55 sm:text-[11px]">
                   {reading || `${content?.river} · not read yet`}
                 </span>
                 <span
@@ -428,7 +446,7 @@ export default function Hero() {
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                     lang === l.key
                       ? "bg-white/20 text-mist"
-                      : "bg-white/4 text-mist/50 hover:bg-white/10"
+                      : "bg-white/4 text-mist/55 hover:bg-white/10"
                   }`}
                 >
                   {l.label}
@@ -443,10 +461,10 @@ export default function Hero() {
               dir={LANGUAGES.find((l) => l.key === lang)?.dir || "ltr"}
             >
               {demo.status === "loading" && (
-                <span className="text-mist/40">Reading the river…</span>
+                <span className="text-mist/55">Reading the river…</span>
               )}
               {demo.status === "idle" && (
-                <span className="text-mist/40">
+                <span className="text-mist/55">
                   Pick a district above, then press play — you&rsquo;ll hear
                   the warning out loud.
                 </span>
@@ -465,9 +483,27 @@ export default function Hero() {
                   </button>
                 </span>
               )}
+              {demo.status === "rate-limited" && (
+                <span className="flex flex-col items-start gap-1.5">
+                  <span className="flex items-start gap-1.5 text-mist/70">
+                    <AlertTriangle size={14} className="mt-px shrink-0 text-risk-medium" />
+                    <span>
+                      Too many checks in a short time. Nothing has been read for
+                      this district yet — this is not an all-clear. Please wait a
+                      minute, then try again.
+                    </span>
+                  </span>
+                  <button
+                    onClick={() => load(selected)}
+                    className="flex items-center gap-1 font-semibold text-signal-soft hover:text-mist"
+                  >
+                    <RefreshCw size={12} /> Try again
+                  </button>
+                </span>
+              )}
               {demo.status === "ready" && (
-                <span className="animate-rise line-clamp-3">
-                  {demo.alert[lang]}
+                <span className="animate-rise">
+                  {alert?.[lang]}
                 </span>
               )}
             </div>
@@ -486,7 +522,7 @@ export default function Hero() {
               >
                 <Volume2 size={18} />
               </button>
-              <p className="text-[11px] text-mist/50">
+              <p className="text-[11px] text-mist/55">
                 Works even if you can&rsquo;t read — press play to listen.
               </p>
             </div>
@@ -520,7 +556,7 @@ export default function Hero() {
                     aria-label={subscribeCopy.input}
                     aria-invalid={phoneError}
                     aria-describedby={phoneError ? "subscribe-error" : undefined}
-                    className={`min-w-0 flex-1 rounded-full border bg-white/5 px-3 py-1.5 text-xs text-mist placeholder:text-mist/35 focus:border-signal/60 ${
+                    className={`min-w-0 flex-1 rounded-full border bg-white/5 px-3 py-1.5 text-xs text-mist placeholder:text-mist/55 focus:border-signal/60 ${
                       phoneError ? "border-risk-high/70" : "border-white/15"
                     }`}
                   />
@@ -550,10 +586,7 @@ export default function Hero() {
                   className="flex items-start gap-1.5 text-xs font-semibold text-risk-low"
                 >
                   <CheckCircle2 size={14} className="mt-px shrink-0" />
-                  <span>
-                    Demo only — this form doesn&rsquo;t send anything yet. A real
-                    WhatsApp sign-up is coming soon.
-                  </span>
+                  <span>{subscribeCopy.demo}</span>
                 </p>
               )}
             </div>
