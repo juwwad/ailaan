@@ -32,10 +32,12 @@ glassmorphic UI and an embedded live demo of the actual product concept.
 - **The CTA *is* the demo:** "Hear a live warning" doesn't link anywhere -
   it triggers the same alert-generation flow as tapping a district chip,
   so the hero's headline promise and its proof are the same action.
-- Alert copy and risk levels for the 5 districts are illustrative in the UI
-  layer. Real risk levels come from the `/api/flood-status` route handler,
-  which queries the Google Flood Forecasting API and falls back to simulated
-  data (flagged as such) when that is unavailable.
+- The alert *wording* for the 5 districts is illustrative and written in the
+  UI layer. Risk levels are never illustrative: they come only from the
+  `/api/flood-status` route handler, which queries the Google Flood Forecasting
+  API and falls back to simulated data (flagged as such) when that is
+  unavailable. `lib/alerts.js` holds no risk or discharge values, so the UI
+  cannot invent a warning.
 - The WhatsApp subscribe form is **demo only**: it validates the number and
   shows a confirmation, but nothing is sent and no number is stored. A real
   sign-up needs a backend.
@@ -53,11 +55,20 @@ caches successful live results, and returns simulated data (flagged
 `district` must be one of `nowshera`, `charsadda`, `peshawar`, `swat`, `mardan`.
 `coordinates` is accepted for backwards compatibility and ignored.
 
-Response: `{ "district", "risk", "severity", "gaugeLocation", "issuedTime",
-"forecastTrend", "hasInundationMap", "source" }`. `source` is
-`google-flood-forecasting` (live) or `simulated`. The UI must label simulated
-responses rather than present them as a real warning. A live reading whose
-`issuedTime` is missing, unparseable, or older than `MAX_READING_AGE_MS`
+Every response carries `district`, `risk` (`high`, `medium`, `low`, or `null`
+when the upstream severity is unrecognised), `severity`, `gaugeLocation`,
+`issuedTime`, `forecastTrend`, `hasInundationMap` and `source`.
+
+A live response sets `source: "google-flood-forecasting"`. A simulated response
+sets `source: "simulated"`, `simulated: true`, and an illustrative `discharge`
+(cusecs); it never carries a live `issuedTime`.
+
+`source` and `simulated` are two independent labels and **either one saying
+"not live" wins** — `lib/alerts.js:dataTier()` treats `simulated: true` as
+decisive on its own, so a reading labelled simulated in one field is never
+spoken as a live warning on the strength of the other. The UI must label
+simulated responses rather than present them as a real warning. A live reading
+whose `issuedTime` is missing, unparseable, or older than `MAX_READING_AGE_MS`
 (`lib/alerts.js`, 6 h) is treated as `stale` — shown and spoken as out of date,
 never as a current warning (#74).
 
