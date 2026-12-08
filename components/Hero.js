@@ -146,6 +146,9 @@ export default function Hero() {
       // the box explains that nothing was read. A 429 is its own state: the
       // service answered, the caller was throttled (#120).
       if (!isCurrent()) return;
+      // Clear the chip colour too: nothing was read this time, so the previous
+      // reading's risk colour must not keep painting the chip (#133).
+      setRisks((prev) => ({ ...prev, [key]: null }));
       setDemo({
         status: error?.status === 429 ? "rate-limited" : "error",
         alert: null,
