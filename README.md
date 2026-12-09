@@ -83,6 +83,7 @@ others with `NEXT_PUBLIC_`.
 | --- | --- |
 | `GOOGLE_FLOOD_API_KEY` | Enables live data. Restrict the key to the Flood Forecasting API in Google Cloud. |
 | `FLOOD_CACHE_SECONDS` | Cache TTL for live results (default 300). Caching is what keeps Google usage low. |
+| `FLOOD_FAILURE_CACHE_SECONDS` | How long a district backs off upstream after a failed live fetch (default 30). Stops an outage from making every request retry Google; the response stays the labelled simulated fallback. |
 | `UPSTREAM_TIMEOUT_MS` | Google request timeout (default 10000). |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Distributed rate limiting. Without these the limiter is in-memory and per-instance. |
 | `RATE_LIMIT_MAX` | Requests per IP per minute (default 30). |
