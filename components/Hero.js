@@ -315,7 +315,7 @@ export default function Hero() {
         </header>
 
         {/* Content */}
-        <div className="no-scrollbar flex min-h-0 flex-1 flex-col items-center justify-start gap-3 overflow-y-auto px-4 pb-3 sm:justify-center sm:gap-5 sm:px-8 sm:pb-8 md:flex-row md:gap-10">
+        <main className="no-scrollbar flex min-h-0 flex-1 flex-col items-center justify-start gap-3 overflow-y-auto px-4 pb-3 sm:justify-center sm:gap-5 sm:px-8 sm:pb-8 md:flex-row md:gap-10">
           {/* Left: pitch */}
           <div className="flex w-full flex-col gap-2 sm:gap-4 md:w-[52%] lg:w-[55%]">
             <span className="hidden text-[11px] font-semibold uppercase tracking-[0.22em] text-signal-soft sm:block sm:text-xs">
@@ -594,7 +594,7 @@ export default function Hero() {
               )}
             </div>
           </div>
-        </div>
+        </main>
       </div>
     </section>
   );
