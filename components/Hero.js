@@ -19,6 +19,7 @@ import {
   DISTRICT_CONTENT,
   LANGUAGES,
   NEUTRAL_RISK,
+  RATE_LIMIT_NOTICE,
   RISK_META,
   SUBSCRIBE_COPY,
   alertSpeech,
@@ -33,6 +34,7 @@ import {
   pickVoice,
   presentationTier,
   readingLine,
+  retryLabel,
   riskFromStatus,
   riskPresentation,
   speechLang,
@@ -482,7 +484,7 @@ export default function Hero() {
                     onClick={() => load(selected)}
                     className="flex items-center gap-1 font-semibold text-signal-soft hover:text-mist"
                   >
-                    <RefreshCw size={12} /> Retry
+                    <RefreshCw size={12} /> {retryLabel(lang)}
                   </button>
                 </span>
               )}
@@ -490,17 +492,13 @@ export default function Hero() {
                 <span className="flex flex-col items-start gap-1.5">
                   <span className="flex items-start gap-1.5 text-mist/70">
                     <AlertTriangle size={14} className="mt-px shrink-0 text-risk-medium" />
-                    <span>
-                      Too many checks in a short time. Nothing has been read for
-                      this district yet — this is not an all-clear. Please wait a
-                      minute, then try again.
-                    </span>
+                    <span>{RATE_LIMIT_NOTICE[lang] ?? RATE_LIMIT_NOTICE.en}</span>
                   </span>
                   <button
                     onClick={() => load(selected)}
                     className="flex items-center gap-1 font-semibold text-signal-soft hover:text-mist"
                   >
-                    <RefreshCw size={12} /> Try again
+                    <RefreshCw size={12} /> {retryLabel(lang)}
                   </button>
                 </span>
               )}
