@@ -163,6 +163,12 @@ export default function Hero() {
       if (isCurrent) return;
       selectedRef.current = key;
       setSelected(key);
+      // Drop the previous district's reading before the 550 ms debounce runs.
+      // Otherwise the card renders the new district's name over the old
+      // district's alert text and reading line (#150).
+      setDemo((prev) =>
+        prev.status === "ready" ? { status: "loading", alert: null } : prev,
+      );
       if (timerRef.current) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => load(key), 550);
     },
