@@ -72,7 +72,9 @@ whose `issuedTime` is missing, unparseable, or older than `MAX_READING_AGE_MS`
 (`lib/alerts.js`, 6 h) is treated as `stale` — shown and spoken as out of date,
 never as a current warning (#74).
 
-Errors: `400` unknown/missing district or malformed JSON, `429` rate limited.
+Errors: `400` unknown/missing district or malformed JSON, `413` request body
+larger than 8 KB (the only field read is `district`, so anything bigger is not a
+real request), `429` rate limited.
 
 ## Configuration
 Copy `.env.example` to `.env.local` for local development. Except for
