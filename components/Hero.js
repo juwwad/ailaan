@@ -32,6 +32,7 @@ import {
   parseStatusResponse,
   pickVoice,
   presentationTier,
+  readingDetail,
   readingLine,
   riskFromStatus,
   riskPresentation,
@@ -99,7 +100,7 @@ export default function Hero() {
 
   const content = DISTRICT_CONTENT[selected];
   const reading = isReady
-    ? readingLine(content, demo.statusBody, tier)
+    ? readingLine(content, demo.statusBody, tier, lang)
     : null;
 
   const fetchFloodStatus = async (key) => {
@@ -415,7 +416,7 @@ export default function Hero() {
                   {districtName(selected)}
                 </span>
                 <span className="font-mono text-[10px] text-mist/55 sm:text-[11px]">
-                  {reading || `${content?.river} · not read yet`}
+                  {reading || `${content?.river} · ${readingDetail("notRead", lang)}`}
                 </span>
                 <span
                   className="w-fit rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
