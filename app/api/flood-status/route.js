@@ -1,13 +1,7 @@
 import { unstable_cache } from "next/cache";
-import { fetchLiveFloodStatus, simulatedStatus } from "@/lib/floodStatus";
 import { handleFloodStatusRequest } from "@/lib/floodStatusHandler";
 import { positiveIntEnv } from "@/lib/env";
-import { logLiveFailure } from "@/lib/liveFailureLog";
-import {
-  clearLiveFailure,
-  recordLiveFailure,
-  shouldAttemptLiveFetch,
-} from "@/lib/liveFailureCache";
+import { createLiveFetcher, createResolveStatus } from "@/lib/liveStatusResolver";
 
 // Both values feed the live fetch directly: a non-numeric timeout makes
 // AbortSignal.timeout throw (live data silently degrades to simulated), so
@@ -27,51 +21,24 @@ const FAILURE_CACHE_MS =
   positiveIntEnv(process.env.FLOOD_FAILURE_CACHE_SECONDS, 30, "FLOOD_FAILURE_CACHE_SECONDS") *
   1000;
 
-// Only successful live results are cached. If Google has no data we throw so the
-// (simulated) fallback is generated per request instead of being frozen into the
-// cache for the whole revalidate window; a failed district then backs off for
-// FAILURE_CACHE_MS so recovery is picked up within one short window (#137).
+// Only successful live results are cached. If Google has no data the fetcher
+// throws so the (simulated) fallback is generated per request instead of being
+// frozen into the cache for the whole revalidate window.
+//
+// The backoff bookkeeping lives inside the cached function: `unstable_cache`
+// serves a stale entry while revalidating in the background and swallows a failed
+// revalidation, so a failure recorded only in the request path never fired for a
+// district that already had a cached reading (#157).
 const cachedLiveStatus = unstable_cache(
-  async (district) => {
-    const normalized = await fetchLiveFloodStatus(district, {
-      apiKey: process.env.GOOGLE_FLOOD_API_KEY,
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
-    if (!normalized) throw new Error("No live flood status for area");
-    return { district, ...normalized };
-  },
+  createLiveFetcher({ timeoutMs: UPSTREAM_TIMEOUT_MS, windowMs: FAILURE_CACHE_MS }),
   ["flood-status-live"],
   { revalidate: CACHE_SECONDS, tags: ["flood-status"] },
 );
 
-const NO_DATA_MESSAGE = "No live flood status for area";
-
-async function resolveStatus(district) {
-  if (!process.env.GOOGLE_FLOOD_API_KEY) {
-    logLiveFailure(district, "unconfigured");
-    return simulatedStatus(district);
-  }
-  // While a district is backing off after a recent failure, skip upstream
-  // entirely and serve the labelled simulated fallback (#137).
-  if (!shouldAttemptLiveFetch(district, Date.now(), FAILURE_CACHE_MS)) {
-    return simulatedStatus(district);
-  }
-  try {
-    const status = await cachedLiveStatus(district);
-    clearLiveFailure(district);
-    return status;
-  } catch (error) {
-    // Upstream unavailable / no data — degrade to clearly-labeled simulated data,
-    // record the failure so an operator can see it in the logs (#136), and back
-    // off this district for one window so an outage does not amplify load (#137).
-    recordLiveFailure(district);
-    logLiveFailure(
-      district,
-      error?.message === NO_DATA_MESSAGE ? "no-data" : "upstream-error",
-    );
-    return simulatedStatus(district);
-  }
-}
+const resolveStatus = createResolveStatus({
+  getCachedLive: cachedLiveStatus,
+  windowMs: FAILURE_CACHE_MS,
+});
 
 export async function POST(req) {
   return handleFloodStatusRequest({ req, fetchStatus: resolveStatus });

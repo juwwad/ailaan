@@ -31,6 +31,9 @@ users (color + icon + audio), real flood warnings, honest about data quality.
 - `lib/districts.js` — district centroids, bounding boxes, `isValidDistrict`
   (uses `Object.hasOwn`). 5 districts: nowshera, charsadda, peshawar, swat,
   mardan.
+- `lib/liveStatusResolver.js` — `createLiveFetcher` (wrapped by
+  `unstable_cache`; owns the #137 backoff bookkeeping) and
+  `createResolveStatus` (request path + labelled fallback).
 - `lib/floodStatus.js` — Google Flood Forecasting client, `severityToRisk`,
   `RISK_TO_SEVERITY`, `simulatedStatus`.
 - `lib/rateLimit.js` — Upstash Redis REST limiter; in-memory per-instance
