@@ -26,6 +26,7 @@ import {
   documentLanguage,
   isStale,
   liveAlarm,
+  msUntilStale,
   parseStatusResponse,
   presentationTier,
   readingLine,
@@ -307,6 +308,29 @@ test("isStale treats a missing, unparseable or old timestamp as stale (#74)", ()
     isStale(new Date(now - MAX_READING_AGE_MS - 1).toISOString(), now),
     true,
   );
+});
+
+test("msUntilStale reports the time left before a reading ages out (#159)", () => {
+  const now = Date.parse("2026-06-01T12:00:00Z");
+  const issued = new Date(now - 60_000).toISOString();
+
+  // 60 s into a 6 h window: the remaining time is the window minus the age.
+  assert.equal(msUntilStale(issued, now), MAX_READING_AGE_MS - 60_000);
+  // Already stale, or no usable timestamp: nothing to schedule.
+  assert.equal(msUntilStale(new Date(now - MAX_READING_AGE_MS).toISOString(), now), null);
+  assert.equal(msUntilStale(new Date(now - 8 * 3600_000).toISOString(), now), null);
+  assert.equal(msUntilStale(undefined, now), null);
+  assert.equal(msUntilStale("not-a-date", now), null);
+});
+
+test("msUntilStale and isStale agree on the boundary", () => {
+  const now = Date.parse("2026-06-01T12:00:00Z");
+  const issued = new Date(now - 3600_000).toISOString();
+  const wait = msUntilStale(issued, now);
+  assert.equal(isStale(issued, now), false);
+  // At the deadline the reading is stale and nothing more is scheduled.
+  assert.equal(isStale(issued, now + wait + 1), true);
+  assert.equal(msUntilStale(issued, now + wait + 1), null);
 });
 
 test("presentationTier separates live, stale and simulated readings (#74)", () => {
