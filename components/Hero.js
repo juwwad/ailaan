@@ -27,6 +27,7 @@ import {
   controlLabel,
   ctaAction,
   currentAlert,
+  demoHelperText,
   districtName,
   documentLanguage,
   liveAlarm,
@@ -473,13 +474,10 @@ export default function Hero() {
               dir={LANGUAGES.find((l) => l.key === lang)?.dir || "ltr"}
             >
               {demo.status === "loading" && (
-                <span className="text-mist/55">Reading the river…</span>
+                <span className="text-mist/55">{demoHelperText("loading", lang)}</span>
               )}
               {demo.status === "idle" && (
-                <span className="text-mist/55">
-                  Pick a district above, then press play — you&rsquo;ll hear
-                  the warning out loud.
-                </span>
+                <span className="text-mist/55">{demoHelperText("idle", lang)}</span>
               )}
               {demo.status === "error" && (
                 <span className="flex flex-col items-start gap-1.5">
@@ -531,7 +529,7 @@ export default function Hero() {
                 <Volume2 size={18} />
               </button>
               <p className="text-[11px] text-mist/55">
-                Works even if you can&rsquo;t read — press play to listen.
+                {demoHelperText("play", lang)}
               </p>
             </div>
 
