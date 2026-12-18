@@ -116,7 +116,7 @@ export default function Hero() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ district: key }),
-      // A stalled connection must not leave the card on "Reading the river…"
+      // A stalled connection must not leave the card on its loading message
       // forever with the play button disabled: aborting lands in the honest
       // "unavailable" state, which speaks and offers a retry (#163).
       signal: statusRequestSignal(),
