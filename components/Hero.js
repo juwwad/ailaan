@@ -40,6 +40,7 @@ import {
   riskPresentation,
   speechLang,
 } from "@/lib/alerts";
+import { statusRequestSignal } from "@/lib/statusRequest";
 
 function GithubMark(props) {
   return (
@@ -110,6 +111,10 @@ export default function Hero() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ district: key }),
+      // A stalled connection must not leave the card on "Reading the river…"
+      // forever with the play button disabled: aborting lands in the honest
+      // "unavailable" state, which speaks and offers a retry (#163).
+      signal: statusRequestSignal(),
     });
     const responseData = await response.json();
     if (!response.ok) {
