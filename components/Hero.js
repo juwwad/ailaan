@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   Volume2,
   Send,
@@ -71,7 +71,7 @@ export default function Hero() {
   const [risks, setRisks] = useState({});
   // Bumped once, when the current reading ages out, to force a render so the
   // tier flips to "stale" without waiting for an unrelated interaction (#159).
-  const [, setAgeCheck] = useState(0);
+  const [, forceRender] = useReducer((n) => n + 1, 0);
 
   const autoSpeakRef = useRef(false);
   const timerRef = useRef(null);
@@ -224,7 +224,7 @@ export default function Hero() {
     if (wait === null) return;
     // setTimeout overflows above 2^31-1 ms and would then fire immediately.
     const id = window.setTimeout(
-      () => setAgeCheck((n) => n + 1),
+      () => forceRender(),
       Math.min(wait + 1000, 2 ** 31 - 1),
     );
     return () => window.clearTimeout(id);
