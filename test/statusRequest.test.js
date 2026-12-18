@@ -21,7 +21,20 @@ test("the signal aborts once the timeout elapses (#163)", async () => {
   const signal = statusRequestSignal(10);
   assert.ok(signal instanceof AbortSignal);
   assert.equal(signal.aborted, false);
-  await new Promise((resolve) => signal.addEventListener("abort", resolve));
+  // AbortSignal.timeout()'s timer is unref'd on some Node versions, so it does
+  // not keep the event loop alive by itself. Hold the test open until the abort
+  // fires, with a bound so a regression fails instead of being cancelled.
+  await new Promise((resolve) => {
+    const fallback = setTimeout(resolve, 1000);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(fallback);
+        resolve();
+      },
+      { once: true },
+    );
+  });
   assert.equal(signal.aborted, true);
 });
 
