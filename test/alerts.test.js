@@ -560,6 +560,15 @@ test("control copy falls back to English for an unknown language", () => {
   assert.equal(controlLabel(undefined, "speak"), controlLabel("en", "speak"));
 });
 
+test("control copy never throws on an inherited language key or an unknown field (#166)", () => {
+  assert.equal(controlLabel("constructor", "speak"), controlLabel("en", "speak"));
+  assert.equal(
+    controlLabel("constructor", "district", "Swat"),
+    controlLabel("en", "district", "Swat"),
+  );
+  assert.equal(controlLabel("en", "speakX"), "");
+});
+
 test("Roman-Pashto control labels are pure ASCII", () => {
   assert.match(controlLabel("roman", "district", "Mardan"), /^[\x00-\x7F]*$/);
   assert.match(controlLabel("roman", "speak"), /^[\x00-\x7F]*$/);
