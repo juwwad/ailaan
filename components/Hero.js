@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { createElement, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import {
   Volume2,
   Send,
@@ -18,6 +18,7 @@ import {
   DEMO_DISTRICTS,
   DISTRICT_CONTENT,
   LANGUAGES,
+  LANGUAGE_STORAGE_KEY,
   NEUTRAL_RISK,
   RATE_LIMIT_NOTICE,
   RISK_META,
@@ -37,6 +38,7 @@ import {
   presentationTier,
   readingDetail,
   readingLine,
+  resolveLanguage,
   retryLabel,
   riskFromStatus,
   riskPresentation,
@@ -58,9 +60,29 @@ const RISK_ICONS = {
   low: CheckCircle2,
 };
 
+// Reading the stored language is a browser-only read, so it goes through
+// `useSyncExternalStore`: React hydrates with the server snapshot (English) and
+// only then switches to the stored value, which avoids both a hydration mismatch
+// and a state update inside an effect (#168). Nothing else changes the value, so
+// the subscription is a no-op.
+const noSubscribe = () => () => {};
+
+function readStoredLanguage() {
+  try {
+    return resolveLanguage(window.localStorage.getItem(LANGUAGE_STORAGE_KEY));
+  } catch {
+    // Storage unavailable (private mode, disabled) — stay in English.
+    return "en";
+  }
+}
+
 export default function Hero() {
   const [selected, setSelected] = useState("nowshera");
-  const [lang, setLang] = useState("en");
+  // `null` until the visitor picks a language in this session; until then the
+  // language last stored on this device wins (#168).
+  const [chosenLang, setChosenLang] = useState(null);
+  const storedLang = useSyncExternalStore(noSubscribe, readStoredLanguage, () => "en");
+  const lang = chosenLang ?? storedLang;
   const [demo, setDemo] = useState({ status: "idle", alert: null });
   const [speaking, setSpeaking] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
@@ -253,13 +275,31 @@ export default function Hero() {
     document.documentElement.dir = dir;
   }, [lang]);
 
+  // Restore the language the visitor chose last time (#168). This runs in an
+  // effect rather than the `useState` initialiser on purpose: the server always
+  // renders English, so reading storage during the first render would hydrate
+  // Pashto over English markup.
+  useEffect(() => {
+    try {
+      const restored = resolveLanguage(window.localStorage.getItem(LANGUAGE_STORAGE_KEY));
+      if (restored !== "en") setLang(restored);
+    } catch {
+      // Storage unavailable (private mode, disabled) — stay in English.
+    }
+  }, []);
+
   const selectLang = (key) => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       // Stop any utterance in the previous language before switching.
       window.speechSynthesis.cancel();
     }
     setSpeaking(false);
-    setLang(key);
+    setChosenLang(key);
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, key);
+    } catch {
+      // Remembering the choice is best-effort; never break switching for it.
+    }
   };
 
   const handleCtaClick = () => {
