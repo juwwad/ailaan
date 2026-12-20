@@ -43,6 +43,7 @@ import {
   riskFromStatus,
   riskPresentation,
   speechLang,
+  staleReadingSummary,
 } from "@/lib/alerts";
 import { statusRequestSignal } from "@/lib/statusRequest";
 
@@ -132,6 +133,10 @@ export default function Hero() {
   const reading = isReady
     ? readingLine(content, demo.statusBody, tier, lang)
     : null;
+  const staleSummary =
+    isReady && tier === "stale"
+      ? staleReadingSummary(demo.statusBody, lang)
+      : null;
 
   const fetchFloodStatus = async (key) => {
     const response = await fetch("/api/flood-status", {
@@ -507,10 +512,20 @@ export default function Hero() {
             )}
 
             {tier === "stale" && (
-              <p className="flex items-start gap-1.5 rounded-lg border border-white/20 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-mist/70">
-                <Info size={13} className="mt-px shrink-0" />
-                {bannerText("stale", lang)}
-              </p>
+              <>
+                <p className="flex items-start gap-1.5 rounded-lg border border-white/20 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-mist/70">
+                  <Info size={13} className="mt-px shrink-0" />
+                  {bannerText("stale", lang)}
+                </p>
+                {staleSummary && (
+                  <p
+                    className="border-l-2 border-white/25 pl-2 text-[11px] leading-snug text-mist/65"
+                    dir={LANGUAGES.find((l) => l.key === lang)?.dir || "ltr"}
+                  >
+                    {staleSummary}
+                  </p>
+                )}
+              </>
             )}
 
             <div className="flex gap-1.5">

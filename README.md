@@ -1,51 +1,82 @@
-# Ailaan — Next.js Hero Rebuild
+# Ailaan — Flood-Alert Prototype for Khyber Pakhtunkhwa
 
-A single-viewport, no-scroll hero for Ailaan, the AI-powered flood alert
-system for Khyber Pakhtunkhwa. Rebuilt in Next.js (App Router) with a
-glassmorphic UI and an embedded live demo of the actual product concept.
+Ailaan is an accessible civic-tech prototype exploring how flood information
+could be presented to people in Khyber Pakhtunkhwa in English, Pashto, and Roman
+Pashto. It is also being developed as an AI Engineering portfolio project,
+with an emphasis on data provenance, deterministic safety rules, constrained
+language generation, and measurable evaluations.
 
-## Stack
-- Next.js 16 (App Router, Turbopack)
-- Tailwind CSS v4
-- `geist` (self-hosted Geist Sans + Geist Mono - no Google Fonts network call)
-- `lucide-react` for icons (the GitHub mark is a hand-drawn inline SVG,
-  since brand logos were removed from recent lucide-react versions)
+> **Current status:** this is a prototype, not an official or dependable
+> emergency-warning service. Google Flood Forecasting data can be old even when
+> the API request succeeds. The app marks stale readings and does not present
+> them as current.
 
-## What's here
-- `app/layout.js` - fonts, metadata, locks page-level scroll
-- `app/page.js` - thin wrapper that renders the hero
-- `components/Hero.js` - everything: background, header, copy, CTA, and the
-  interactive glass demo card (district picker, risk indicator, language
-  toggle, text-to-speech playback, WhatsApp subscribe)
-- `app/globals.css` - color tokens, glass/pulse/rise utility classes
-- `public/logo.webp`, `public/hero-bg.webp` - your provided assets
+## What works today
+- A Next.js App Router interface with district selection, accessible text,
+  language switching, and browser text-to-speech.
+- `POST /api/flood-status` requests Google Flood Forecasting data for five
+  districts and normalizes its severity. The UI distinguishes live, stale,
+  simulated, and unavailable states.
+- A stale live reading is shown as a **previous reading** with its issue time
+  in Pakistan time, alongside a prominent out-of-date notice. It remains
+  neutral and is not spoken as a current flood status.
+- If live data is unavailable, the route returns clearly labeled simulated
+  sample data. Sample data must never be treated as a real warning.
+- The WhatsApp form is a demo only: it validates a number and shows a
+  confirmation, but does not send or store anything.
 
-## Design notes
-- **No scroll, both breakpoints:** the hero is locked to `h-dvh` with
-  `overflow-hidden` on `<body>`. Below `sm`, the marketing copy compresses
-  (shorter headline, hidden trust row) so the interactive demo - the actual
-  product - always stays fully visible without scrolling. Tested down to
-  360x640.
-- **Built for non-literate users:** every district's risk is a color +
-  icon (red/amber/green, universal), and the speaker button reads the
-  warning aloud via the Web Speech API - no reading required at any step.
-- **The CTA *is* the demo:** "Hear a live warning" doesn't link anywhere -
-  it triggers the same alert-generation flow as tapping a district chip,
-  so the hero's headline promise and its proof are the same action.
-- The alert *wording* for the 5 districts is illustrative and written in the
-  UI layer. Risk levels are never illustrative: they come only from the
-  `/api/flood-status` route handler, which queries the Google Flood Forecasting
-  API and falls back to simulated data (flagged as such) when that is
-  unavailable. `lib/alerts.js` holds no risk or discharge values, so the UI
-  cannot invent a warning.
-- The WhatsApp subscribe form is **demo only**: it validates the number and
-  shows a confirmation, but nothing is sent and no number is stored. A real
-  sign-up needs a backend.
+## Not implemented yet
+- An NDMA, PDMA, or provincial irrigation data integration, or a guaranteed
+  freshness level for the current Google feed.
+- Scheduled ingestion, persistent storage of source readings, or a
+  source-health dashboard.
+- LLM-generated alerts, RAG, or a validated multilingual alert-generation
+  pipeline.
+- WhatsApp/SMS delivery, an agency pilot, or approval for operational alerts.
+
+Do not use this prototype as the sole source for emergency decisions. Check
+official channels. A successful HTTP response does not mean the underlying
+flood reading is current.
+
+## AI Engineering direction
+
+These are planned capabilities, not claims about the current implementation:
+
+1. Add scheduled provider ingestion with source provenance and separate
+   `issuedAt` and `fetchedAt` timestamps. Evaluate authoritative local data
+   access before relying on a single upstream provider.
+2. Define a canonical alert schema. Keep severity thresholds and permitted
+   actions deterministic, auditable, and grounded in approved data.
+3. If an LLM is added, constrain it to multilingual wording from validated
+   fields and retrieved official guidance. It must not choose severity, invent
+   numbers, or create evacuation instructions.
+4. Build versioned evaluations for stale, missing, and conflicting inputs,
+   schema validity, unsupported claims, and English / Pashto / Roman Pashto
+   clarity. Publish measured results rather than guarantees.
+5. Start any pilot in shadow mode with human or agency review. Do not send
+   public alerts until data access, operational approvals, and safety checks are
+   in place.
+
+The existing API is implemented as a Next.js Route Handler. Add a separate
+service such as Express only if it has a clear role, such as scheduled
+ingestion or persistent data processing.
+
+## Stack and key files
+- Next.js App Router, React, Tailwind CSS v4, Geist, and `lucide-react`.
+- `app/api/flood-status/route.js` — request validation, rate limiting, and
+  response handling.
+- `lib/liveStatusResolver.js` — cached live lookup and labeled fallback.
+- `lib/floodStatus.js` — Google client, severity normalization, and simulated
+  sample values.
+- `lib/alerts.js` — localized alert copy, freshness handling, and presentation
+  helpers. It does not choose flood risk thresholds.
+- `components/Hero.js` — district picker, alert card, language controls, and
+  text-to-speech.
 
 ## Flood status API
-`app/api/flood-status/route.js` is a Next.js Route Handler — there is no
-separate backend service. It validates the district, applies rate limiting,
-caches successful live results, and returns simulated data (flagged
+`app/api/flood-status/route.js` is the tracked application's Next.js Route
+Handler. It validates the district, applies rate limiting, caches successful
+live results, and returns simulated data (flagged
 `source: "simulated"`) when Google has no data.
 
 ### `POST /api/flood-status`
@@ -69,8 +100,9 @@ decisive on its own, so a reading labelled simulated in one field is never
 spoken as a live warning on the strength of the other. The UI must label
 simulated responses rather than present them as a real warning. A live reading
 whose `issuedTime` is missing, unparseable, or older than `MAX_READING_AGE_MS`
-(`lib/alerts.js`, 6 h) is treated as `stale` — shown and spoken as out of date,
-never as a current warning (#74).
+(`lib/alerts.js`, 6 h) is treated as `stale`. The last known risk and issue time
+are shown only as a previous reading with an out-of-date warning; stale risk is
+neutral and is never spoken as current (#74).
 
 Errors: `400` unknown/missing district or malformed JSON, `413` request body
 larger than 8 KB (the only field read is `district`, so anything bigger is not a
