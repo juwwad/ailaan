@@ -81,9 +81,9 @@ test("normalizeFloodStatuses maps Google's NO_FLOODING severity to low risk", ()
   assert.equal(out.severity, "NO_FLOODING");
 });
 
-test("normalizeFloodStatuses never lets a normal gauge mask an unknown one", () => {
+test("normalizeFloodStatuses never lets a clear gauge mask an unknown one", () => {
   const out = normalizeFloodStatuses([
-    { severity: "SEVERITY_NORMAL" },
+    { severity: "NO_FLOODING" },
     { severity: "SEVERITY_UNKNOWN" },
   ]);
   assert.equal(out.risk, null);
@@ -97,15 +97,6 @@ test("normalizeFloodStatuses ranks an unrecognised severity above normal", () =>
   ]);
   assert.equal(out.risk, null);
   assert.equal(out.severity, "SOMETHING_ELSE");
-});
-
-test("normalizeFloodStatuses ranks unknown severity above NO_FLOODING", () => {
-  const out = normalizeFloodStatuses([
-    { severity: "NO_FLOODING" },
-    { severity: "SEVERITY_UNKNOWN" },
-  ]);
-  assert.equal(out.risk, null);
-  assert.equal(out.severity, "SEVERITY_UNKNOWN");
 });
 
 test("normalizeFloodStatuses ignores null/undefined entries instead of throwing", () => {
