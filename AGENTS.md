@@ -17,7 +17,9 @@ users (color + icon + audio), real flood warnings, honest about data quality.
 
 ## Stack & setup
 - Next.js 16.4.5 (App Router, Turbopack), React, Tailwind v4, `geist`,
-  `lucide-react`. No backend service — API lives in Route Handlers.
+  `lucide-react`. The tracked app's API lives in Route Handlers; keep one
+  canonical flood-status contract. Add Express only for a clear ingestion or
+  persistence role, not as a duplicate incompatible status API.
 - **Package manager: npm** (decided with Jawad); `packageManager: npm@11.19.1`.
 - Root `package.json` has `"type": "module"` so ESM sources load under
   `node --test`. Run `npm test` for the current test count — do not trust a
@@ -49,6 +51,23 @@ Responses carry `source` (`"google-flood-forecasting"` | `"simulated"`) and
 `simulated: true`. For a flood-warning product, never present simulated or
 stale values as a live warning. This is the theme of #4, #9, #17 and #74.
 
+## Portfolio direction (planned, not yet implemented)
+- Evolve Ailaan beyond a request-time API wrapper with scheduled ingestion,
+  source provenance, and explicit `issuedAt` / `fetchedAt` freshness.
+- Keep risk thresholds and permitted actions deterministic, auditable, and
+  based on approved data. An LLM may generate constrained multilingual wording
+  from validated fields and retrieved official guidance; it must not set
+  severity, invent numbers, or invent evacuation instructions.
+- Build real, versioned evaluations for stale, missing, and conflicting data,
+  schema validity, unsupported claims, and English / Pashto / Roman Pashto
+  quality. Report measured results, not guarantees.
+- Pilot in shadow mode with human or agency review before public delivery.
+  WhatsApp/SMS delivery and claims of operational readiness are not implemented
+  until the relevant data access, approvals, and tests exist.
+- Keep the README, GitHub metadata, and portfolio claims explicit about what is
+  shipped versus planned. Do not describe the current prototype as an official
+  or dependable emergency-warning service.
+
 ## Deployment
 Vercel. All env vars server-side — never `NEXT_PUBLIC_`. Uses
 `GOOGLE_FLOOD_API_KEY`, `FLOOD_CACHE_SECONDS`, `UPSTREAM_TIMEOUT_MS`,
@@ -63,12 +82,10 @@ Vercel. All env vars server-side — never `NEXT_PUBLIC_`. Uses
   becomes commercial (payment/ads). Hobby caps function duration ~10 s.
 
 ## Workflow notes
-- Private repo; PAT needs **Issues: write** + **Contents: write**. The GitHub
-  **MCP tools use a separate stale credential that lacks write** — use
-  `$GITHUB_TOKEN` via the API (curl/python) for PRs, issues, comments.
-- Push with the token inline so `origin` stays clean:
-  `git push https://${GITHUB_TOKEN}@github.com/juwwad/ailaan.git HEAD:refs/heads/<branch>`
-- Issue states reachable only via API. `gh` is not logged in.
+- Use `gh` for GitHub operations when authenticated; verify current access,
+  repository settings, and issue/PR state rather than relying on old session
+  notes.
+- Never put tokens in repository files, remote URLs, shell history, or logs.
 
 ## Work plan
 The original ordered plan (#2, #3, #15, #17, #5, #6, #10, #11, #8, #14, #18) is
@@ -79,5 +96,16 @@ Do not keep a backlog list here — it goes stale within days. Query the API for
 the current one: `GET /repos/juwwad/ailaan/issues?state=open`, and check open
 PRs before picking work, since most open issues already have a PR in flight.
 #47 is the rolling Daily SDLC log issue, not work to implement.
+
+## OpenHands and agent workflow
+- Daily agent runs may inspect, test, and propose changes, but must not
+  auto-deploy or send real alerts.
+- Require human review for changes to data providers, freshness limits, risk
+  rules, alert prompts/actions, or delivery channels. Use fixtures in agent
+  tests; do not expose production credentials to agents.
+- Keep concurrent edits to `components/Hero.js` serialized.
+- The local `/backend` Express experiment is not the supported API and remains
+  git-ignored. Do not wire it into the UI unless it has a clear ingestion or
+  persistence role, the canonical response contract, and tests.
 
 <!-- END:ailaan-project-memory -->

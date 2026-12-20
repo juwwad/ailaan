@@ -14,6 +14,7 @@ import {
 import { runInFreshProcess } from "../test-helpers/runInFreshProcess.js";
 
 test("severityToRisk maps known severities and refuses to guess", () => {
+  assert.equal(severityToRisk("NO_FLOODING"), "low");
   assert.equal(severityToRisk("SEVERITY_ALERT"), "high");
   assert.equal(severityToRisk("SEVERITY_WARNING"), "medium");
   assert.equal(severityToRisk("SEVERITY_NORMAL"), "low");
@@ -74,9 +75,15 @@ test("normalizeFloodStatuses keeps a low risk when every gauge is normal", () =>
   assert.equal(out.severity, "SEVERITY_NORMAL");
 });
 
-test("normalizeFloodStatuses never lets a normal gauge mask an unknown one", () => {
+test("normalizeFloodStatuses maps Google's NO_FLOODING severity to low risk", () => {
+  const out = normalizeFloodStatuses([{ severity: "NO_FLOODING" }]);
+  assert.equal(out.risk, "low");
+  assert.equal(out.severity, "NO_FLOODING");
+});
+
+test("normalizeFloodStatuses never lets a clear gauge mask an unknown one", () => {
   const out = normalizeFloodStatuses([
-    { severity: "SEVERITY_NORMAL" },
+    { severity: "NO_FLOODING" },
     { severity: "SEVERITY_UNKNOWN" },
   ]);
   assert.equal(out.risk, null);

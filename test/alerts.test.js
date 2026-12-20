@@ -34,6 +34,7 @@ import {
   riskLabel,
   riskPresentation,
   samplePrefix,
+  staleReadingSummary,
   trendLabel,
 } from "../lib/alerts.js";
 import { DISTRICT_KEYS, DISTRICTS } from "../lib/districts.js";
@@ -484,6 +485,41 @@ test("a stale live reading is never spoken or shown as a current warning (#74)",
   assert.match(parsed.alert.en, /out of date/i);
   // The reading line must say so too, instead of the trend.
   assert.match(readingLine({ river: "Kabul River" }, stale, "stale"), /out of date/i);
+});
+
+test("staleReadingSummary shows the prior risk and its issue time in the selected language", () => {
+  const reading = {
+    risk: "low",
+    source: "google-flood-forecasting",
+    issuedTime: "2026-12-20T01:40:54.572731Z",
+  };
+  const english = staleReadingSummary(reading, "en");
+  assert.match(english, /Previous Google reading: Low risk/);
+  assert.match(english, /PKT$/);
+  assert.doesNotMatch(english, /2026-12-20T01:40/);
+
+  const roman = staleReadingSummary(reading, "roman");
+  assert.match(roman, /Kam khatar/);
+  assert.match(roman, /^[\x00-\x7F]*$/);
+
+  const pashto = staleReadingSummary(reading, "ps");
+  assert.match(pashto, /کم خطر/);
+  assert.notEqual(pashto, english);
+});
+
+test("staleReadingSummary labels unknown risk and omits invalid timestamps", () => {
+  const unknown = staleReadingSummary({
+    risk: null,
+    source: "google-flood-forecasting",
+    issuedTime: "2026-12-20T01:40:54.572731Z",
+  });
+  assert.match(unknown, /Risk unknown/);
+
+  assert.equal(staleReadingSummary({ risk: "low" }), null);
+  assert.equal(
+    staleReadingSummary({ risk: "low", issuedTime: "not-a-time" }),
+    null,
+  );
 });
 
 test("parseStatusResponse fails safe on an unreadable body", () => {
