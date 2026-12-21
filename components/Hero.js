@@ -280,19 +280,6 @@ export default function Hero() {
     document.documentElement.dir = dir;
   }, [lang]);
 
-  // Restore the language the visitor chose last time (#168). This runs in an
-  // effect rather than the `useState` initialiser on purpose: the server always
-  // renders English, so reading storage during the first render would hydrate
-  // Pashto over English markup.
-  useEffect(() => {
-    try {
-      const restored = resolveLanguage(window.localStorage.getItem(LANGUAGE_STORAGE_KEY));
-      if (restored !== "en") setLang(restored);
-    } catch {
-      // Storage unavailable (private mode, disabled) — stay in English.
-    }
-  }, []);
-
   const selectLang = (key) => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       // Stop any utterance in the previous language before switching.

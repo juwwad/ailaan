@@ -54,3 +54,11 @@ test("the hero restores the stored language and remembers the chosen one", () =>
 test("the hero does not read storage while rendering (#168)", () => {
   assert.doesNotMatch(hero, /useState\(\s*\(\)\s*=>\s*resolveLanguage/);
 });
+
+// The restore path is the `useSyncExternalStore` snapshot; a leftover effect
+// called an undeclared `setLang` and threw a ReferenceError that a broad catch
+// swallowed (#171).
+test("the hero restores the stored language without an undeclared setter (#171)", () => {
+  assert.match(hero, /useSyncExternalStore\(/);
+  assert.doesNotMatch(hero, /\bsetLang\s*\(/);
+});
