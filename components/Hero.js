@@ -43,6 +43,7 @@ import {
   riskFromStatus,
   riskPresentation,
   speechLang,
+  speechSupported,
   staleReadingSummary,
 } from "@/lib/alerts";
 import { statusRequestSignal } from "@/lib/statusRequest";
@@ -84,6 +85,14 @@ export default function Hero() {
   const [chosenLang, setChosenLang] = useState(null);
   const storedLang = useSyncExternalStore(noSubscribe, readStoredLanguage, () => "en");
   const lang = chosenLang ?? storedLang;
+  // Whether this browser can speak at all. Capability only exists on the client,
+  // so it is read the same way as the stored language: the server snapshot is
+  // optimistic and the real answer arrives after hydration (#164).
+  const canSpeak = useSyncExternalStore(
+    noSubscribe,
+    () => speechSupported(window),
+    () => true,
+  );
   const [demo, setDemo] = useState({ status: "idle", alert: null });
   const [speaking, setSpeaking] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
@@ -118,7 +127,10 @@ export default function Hero() {
   const alert = isReady ? currentAlert(demo.alert, tier) : demo.alert;
   // Whether pressing play produces audio. The error state now speaks the
   // "unreachable" warning, so it must not leave the audio control disabled.
-  const speakable = alertSpeech(demo.status, alert, lang) !== null;
+  // A browser with no speech synthesis gets no audio either, so the control is
+  // disabled there too and the card explains why (#164).
+  const hasSpeechText = alertSpeech(demo.status, alert, lang) !== null;
+  const speakable = hasSpeechText && canSpeak;
   // A ready reading with no recognised risk is "unknown", not "not checked yet".
   // A stale reading is neutral and labelled "out of date" — never a risk colour.
   const { risk, iconKey } = riskPresentation(tier, riskKey, lang);
@@ -218,7 +230,7 @@ export default function Hero() {
   const speak = () => {
     const text = alertSpeech(demo.status, alert, lang);
     if (!text || typeof window === "undefined") return;
-    if (!("speechSynthesis" in window)) return;
+    if (!speechSupported(window)) return;
     // Cancel any in-flight utterance so a second press does not queue audio
     // behind the first.
     window.speechSynthesis.cancel();
@@ -584,6 +596,7 @@ export default function Hero() {
                 onClick={speak}
                 disabled={!speakable}
                 aria-label={controlLabel(lang, "speak")}
+                aria-describedby={canSpeak ? undefined : "audio-unavailable"}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-30 sm:h-11 sm:w-11 ${
                   speaking
                     ? "risk-pulse bg-signal text-ink"
@@ -593,8 +606,13 @@ export default function Hero() {
               >
                 <Volume2 size={18} />
               </button>
-              <p className="text-[11px] text-mist/55">
-                {demoHelperText("play", lang)}
+              <p
+                id="audio-unavailable"
+                className="text-[11px] text-mist/55"
+              >
+                {hasSpeechText && !canSpeak
+                  ? demoHelperText("noSpeech", lang)
+                  : demoHelperText("play", lang)}
               </p>
             </div>
 

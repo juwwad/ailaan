@@ -5,7 +5,7 @@ import test from "node:test";
 import { DEMO_HELPER_COPY, demoHelperText } from "../lib/alerts.js";
 
 const LANGS = ["en", "roman", "ps"];
-const KINDS = ["loading", "idle", "play"];
+const KINDS = ["loading", "idle", "play", "noSpeech"];
 
 const hero = readFileSync(new URL("../components/Hero.js", import.meta.url), "utf8");
 
