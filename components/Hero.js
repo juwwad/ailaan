@@ -431,7 +431,7 @@ export default function Hero() {
                 <Languages size={13} /> 3 languages
               </span>
               <span className="flex items-center gap-1.5">
-                <Phone size={13} /> Delivered on WhatsApp
+                <Phone size={13} /> WhatsApp sign-up coming soon
               </span>
             </div>
           </div>
