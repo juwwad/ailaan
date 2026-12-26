@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # No branch filter: a PR based on another feature branch must still be tested.
+  # The push trigger stays limited to main so stacked branches do not run twice.
   pull_request:
-    branches: [main]
 
 # A new push to the same branch supersedes the previous run.
 concurrency:
