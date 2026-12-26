@@ -531,6 +531,11 @@ export default function Hero() {
               {LANGUAGES.map((l) => (
                 <button
                   key={l.key}
+                  // Mark each label's own language so a screen reader switches
+                  // voice per button instead of reading Pashto with an English
+                  // voice (#177).
+                  lang={l.lang}
+                  dir={l.dir}
                   onClick={() => selectLang(l.key)}
                   aria-pressed={lang === l.key}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${

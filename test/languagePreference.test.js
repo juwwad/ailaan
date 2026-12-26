@@ -42,6 +42,19 @@ test("the storage key is a stable, namespaced string", () => {
   assert.equal(LANGUAGE_STORAGE_KEY, "ailaan.lang");
 });
 
+test("each language-toggle label marks its own language for assistive tech (#177)", () => {
+  // `<html lang>` only holds the selected language, so the labels rendered side
+  // by side (EN / Roman / پښتو) each need their own `lang` — otherwise a screen
+  // reader pronounces the Pashto label with the page voice.
+  const block = hero.slice(hero.indexOf("{LANGUAGES.map((l) => ("));
+  const button = block.slice(0, block.indexOf("</button>"));
+  assert.match(button, /lang=\{l\.lang\}/, "the toggle label must carry its own lang");
+  assert.match(button, /dir=\{l\.dir\}/, "an RTL label must carry its own dir");
+  for (const language of LANGUAGES) {
+    assert.equal(typeof language.lang, "string", `${language.key} needs a lang tag`);
+  }
+});
+
 // The preference is only useful if the card both reads it back and writes it.
 test("the hero restores the stored language and remembers the chosen one", () => {
   assert.match(hero, /localStorage\.getItem\(LANGUAGE_STORAGE_KEY\)/);
