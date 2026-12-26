@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { ingestGoogleStatuses, recordObservations, ingestGoogleInto } from "../lib/ingest.js";
 
 const FETCHED_AT = "2026-12-26T04:00:00.000Z";
+const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const fixture = JSON.parse(
   readFileSync(new URL("./fixtures/google-flood-statuses.json", import.meta.url)),
 );
@@ -57,7 +58,7 @@ test("the fixture carries provenance and the worst risk is visible", () => {
   assert.equal(observations[0].issuedAt, "2026-12-26T03:00:00.000Z");
   assert.equal(observations[0].hasInundationMap, true);
   assert.equal(observations[0].fetchedAt, FETCHED_AT);
-  assert.deepEqual(observations.map((o) => o.risk).sort(), ["low", "medium"]);
+  assert.deepEqual(observations.map((o) => o.risk).sort(byCodeUnit), ["low", "medium"]);
 });
 
 test("recordObservations counts inserts against duplicates", async () => {
