@@ -1,0 +1,18 @@
+{
+  "floodStatuses": [
+    {
+      "severity": "SEVERITY_WARNING",
+      "gaugeLocation": "Kabul River at Nowshera",
+      "issuedTime": "2026-12-26T03:00:00Z",
+      "forecastTrend": "RISING",
+      "inundationMapSet": ["map-nowshera-01"]
+    },
+    {
+      "severity": "SEVERITY_NORMAL",
+      "gaugeLocation": "Kabul River at Charsadda",
+      "issuedTime": "2026-12-26T03:00:00Z",
+      "forecastTrend": "STEADY",
+      "inundationMapSet": []
+    }
+  ]
+}
