@@ -1,0 +1,11 @@
+SYNTHETIC PLACEHOLDER — not a real PDMA bulletin. The line format below is a
+guess, not a spec: the real format, cadence and reuse permission are unconfirmed
+(#182). Replace this file with the real advisory text once PDMA confirms them.
+
+Issued: 2026-12-26 09:30 PKT
+
+Nowshera — Severity: high
+Charsadda — Severity: medium
+Peshawar — Level 1
+Mardan — Level 7
+Charsadda and Nowshera — Severity: high
