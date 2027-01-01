@@ -1,0 +1,229 @@
+{
+  "version": "golden-1.0.0",
+  "description": "Fixed inputs with the assessment each must produce. Bump the version when a case changes; the Phase 2 eval harness reads this same file.",
+  "rulesetVersion": "unapproved-0.1.0",
+  "cases": [
+    {
+      "id": "fresh-high",
+      "description": "A fresh alert-severity reading is a high risk.",
+      "district": "nowshera",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "nowshera",
+          "source": "google-flood-forecasting",
+          "stationId": "Kabul River at Nowshera",
+          "severity": "SEVERITY_ALERT",
+          "issuedAt": "2026-12-30T11:59:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        }
+      ],
+      "expect": {
+        "risk": "high",
+        "severity": "SEVERITY_ALERT",
+        "freshness": "fresh",
+        "conflict": false,
+        "rejected": 0
+      }
+    },
+    {
+      "id": "fresh-warning-medium",
+      "description": "A fresh warning severity is a medium risk.",
+      "district": "charsadda",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "charsadda",
+          "source": "google-flood-forecasting",
+          "severity": "SEVERITY_WARNING",
+          "issuedAt": "2026-12-30T11:30:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        }
+      ],
+      "expect": {
+        "risk": "medium",
+        "severity": "SEVERITY_WARNING",
+        "freshness": "fresh",
+        "conflict": false,
+        "rejected": 0
+      }
+    },
+    {
+      "id": "stale",
+      "description": "A reading older than the freshness window is not a current risk; its severity survives only as provenance.",
+      "district": "nowshera",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "nowshera",
+          "source": "google-flood-forecasting",
+          "severity": "SEVERITY_ALERT",
+          "issuedAt": "2026-12-30T04:00:00.000Z",
+          "fetchedAt": "2026-12-30T04:01:00.000Z"
+        }
+      ],
+      "expect": {
+        "risk": null,
+        "severity": "SEVERITY_ALERT",
+        "freshness": "stale",
+        "conflict": false,
+        "rejected": 0
+      }
+    },
+    {
+      "id": "missing",
+      "description": "No readings at all is an unknown state, never an all-clear.",
+      "district": "swat",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [],
+      "expect": {
+        "risk": null,
+        "severity": null,
+        "freshness": "missing",
+        "conflict": false,
+        "rejected": 0
+      }
+    },
+    {
+      "id": "conflict",
+      "description": "Two fresh sources disagree; the most severe reading wins and the result is flagged.",
+      "district": "nowshera",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "nowshera",
+          "source": "google-flood-forecasting",
+          "severity": "SEVERITY_NORMAL",
+          "issuedAt": "2026-12-30T11:50:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        },
+        {
+          "district": "nowshera",
+          "source": "pdma",
+          "severity": "SEVERITY_ALERT",
+          "issuedAt": "2026-12-30T11:45:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        }
+      ],
+      "expect": {
+        "risk": "high",
+        "severity": "SEVERITY_ALERT",
+        "freshness": "fresh",
+        "conflict": true,
+        "rejected": 0
+      }
+    },
+    {
+      "id": "malformed",
+      "description": "Unusable payloads are rejected, and a feed of only unusable payloads stays unknown instead of becoming low.",
+      "district": "mardan",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "mardan",
+          "source": "google-flood-forecasting",
+          "severity": "SEVERITY_ALERT",
+          "issuedAt": "not-a-time",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        },
+        {
+          "district": "mardan",
+          "severity": "SEVERITY_ALERT",
+          "issuedAt": "2026-12-30T11:59:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        },
+        null,
+        "SEVERITY_ALERT"
+      ],
+      "expect": {
+        "risk": null,
+        "severity": null,
+        "freshness": "missing",
+        "conflict": false,
+        "rejected": 4
+      }
+    },
+    {
+      "id": "malformed-mixed",
+      "description": "A malformed reading is dropped without discarding the usable one beside it.",
+      "district": "mardan",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "mardan",
+          "source": "google-flood-forecasting",
+          "severity": "SEVERITY_ALERT",
+          "issuedAt": "not-a-time",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        },
+        {
+          "district": "mardan",
+          "source": "google-flood-forecasting",
+          "severity": "SEVERITY_WARNING",
+          "issuedAt": "2026-12-30T11:40:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        }
+      ],
+      "expect": {
+        "risk": "medium",
+        "severity": "SEVERITY_WARNING",
+        "freshness": "fresh",
+        "conflict": false,
+        "rejected": 1
+      }
+    },
+    {
+      "id": "unknown-severity",
+      "description": "An unrecognised severity is not an all-clear and not a risk.",
+      "district": "peshawar",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "peshawar",
+          "source": "google-flood-forecasting",
+          "severity": "SEVERITY_UNKNOWN",
+          "issuedAt": "2026-12-30T11:55:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        }
+      ],
+      "expect": {
+        "risk": null,
+        "severity": "SEVERITY_UNKNOWN",
+        "freshness": "fresh",
+        "conflict": false,
+        "rejected": 0
+      }
+    },
+    {
+      "id": "stale-plus-fresh-clear",
+      "description": "A stale severe reading cannot mask a fresh clear one, and the fresh reading is the one reported.",
+      "district": "nowshera",
+      "now": "2026-12-30T12:00:00.000Z",
+      "observations": [
+        {
+          "district": "nowshera",
+          "source": "google-flood-forecasting",
+          "stationId": "stale-gauge",
+          "severity": "SEVERITY_ALERT",
+          "issuedAt": "2026-12-30T02:00:00.000Z",
+          "fetchedAt": "2026-12-30T02:01:00.000Z"
+        },
+        {
+          "district": "nowshera",
+          "source": "google-flood-forecasting",
+          "stationId": "fresh-gauge",
+          "severity": "SEVERITY_NORMAL",
+          "issuedAt": "2026-12-30T11:58:00.000Z",
+          "fetchedAt": "2026-12-30T12:00:00.000Z"
+        }
+      ],
+      "expect": {
+        "risk": "low",
+        "severity": "SEVERITY_NORMAL",
+        "freshness": "fresh",
+        "conflict": false,
+        "rejected": 0
+      }
+    }
+  ]
+}
