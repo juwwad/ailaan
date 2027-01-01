@@ -45,6 +45,13 @@ users (color + icon + audio), real flood warnings, honest about data quality.
 - `components/Hero.js` — all client UI: district chips, language
   toggle, TTS `speak()`, `handleSubscribe`; alert wording lives in
   `lib/alerts.js` (`buildAlert()`).
+- `lib/assess.js` / `lib/ruleset.js` / `lib/conflictPolicy.js` — deterministic
+  assessment: `assess()` picks a representative reading under the versioned
+  (unapproved) ruleset, `resolveConflict()` applies most-severe-wins.
+- `lib/goldenSet.js` + `test/fixtures/golden/assess-cases.json` — versioned
+  golden assessment set. Bump the set's version when a case changes.
+- `lib/sourceHealth.js` — per-source last success / last failure / fallback
+  counts over a window. Observability only: it never affects risk.
 
 ## Data-honesty contract (critical)
 Responses carry `source` (`"google-flood-forecasting"` | `"simulated"`) and
