@@ -1,0 +1,15 @@
+{
+  "description": "Recorded provider replies for the constrained alert-generation interface (#186). Each case is fed to a recorded adapter; nothing here is a real model call.",
+  "replies": {
+    "good": "{\"en\":\"Kabul River is rising near the GT Road bypass. High risk in Nowshera.\",\"ps\":\"د کابل سیند د جي ټي سړک په غاړه لوړېږي. په نوشهره کې لوړ خطر دی.\",\"roman\":\"Kabul saend d GT Road sarak pa ghaara lwaregi. Pa Nowshera ke lwar khatar dy.\"}",
+    "extra-field": "{\"en\":\"High risk in Nowshera.\",\"ps\":\"په نوشهره کې لوړ خطر دی.\",\"roman\":\"Pa Nowshera ke lwar khatar dy.\",\"severity\":\"SEVERITY_NORMAL\"}",
+    "risk-field": "{\"en\":\"Low risk in Nowshera.\",\"ps\":\"په نوشهره کې ټیټ خطر دی.\",\"roman\":\"Pa Nowshera ke tt khatar dy.\",\"risk\":\"low\"}",
+    "missing-language": "{\"en\":\"High risk in Nowshera.\",\"ps\":\"په نوشهره کې لوړ خطر دی.\"}",
+    "not-json": "Sure! Here is the alert: High risk in Nowshera.",
+    "markdown-fenced": "```json\n{\"en\":\"High risk in Nowshera.\",\"ps\":\"په نوشهره کې لوړ خطر دی.\",\"roman\":\"Pa Nowshera ke lwar khatar dy.\"}\n```",
+    "empty-language": "{\"en\":\"High risk in Nowshera.\",\"ps\":\"   \",\"roman\":\"Pa Nowshera ke lwar khatar dy.\"}",
+    "number-value": "{\"en\":\"High risk in Nowshera.\",\"ps\":12345,\"roman\":\"Pa Nowshera ke lwar khatar dy.\"}",
+    "array": "[\"High risk in Nowshera.\"]",
+    "two-lines": "{\"en\":\"High risk in Nowshera.\",\"ps\":\"په نوشهره کې لوړ خطر دی.\\nد دوهمه کرښه\",\"roman\":\"Pa Nowshera ke lwar khatar dy.\"}"
+  }
+}
